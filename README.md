@@ -1,4 +1,4 @@
-# Parfum ou référence
+# [Catalogue des parfums Alternative](https://alternativeparfums.netlify.app/)
 
 Recherche de correspondances entre un parfum et sa référence, dans les deux sens. Page statique, sans dépendance : Python 3 suffit pour la générer.
 
