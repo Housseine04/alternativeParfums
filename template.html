@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Parfum ou référence</title>
+<meta name="claude:search" content="Moteur de recherche de correspondances de parfums en français. On tape un nom de parfum ou une marque pour obtenir sa référence, ou une référence pour obtenir le parfum. Filtre homme ou femme. Bandeau rose avec un flacon qui affiche la référence trouvée.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,600&family=Jost:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1f0811);--ink:light-dark(#3d0a1f,#fbe3ea);--mut:light-dark(#7c4a5d,#c997a9);--band:light-dark(#f6b3c4,#5c1230);--glass:light-dark(#fbd9e1,#7d2446);--juice:light-dark(#e2557c,#d9507a);--field:light-dark(#fff,#2b0c19);--line:light-dark(#f0d3dc,#451b2b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Jost,system-ui,sans-serif;overflow-x:clip}
+.in{max-width:1000px;margin:auto;padding-inline:20px}
+header{background:var(--band)}
+header .in{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:32px;align-items:end;padding-top:32px}
+.ask{padding-bottom:36px}
+h1{font:600 clamp(32px,6vw,52px)/1.05 "Bodoni Moda",Didot,serif;margin:0 0 20px;text-wrap:balance}
+input[type=search]{width:100%;height:56px;font:inherit;font-size:20px;padding:0 16px;border:2px solid var(--ink);border-radius:4px;background:var(--field);color:inherit}
+input::placeholder{color:var(--mut);opacity:1}
+:focus-visible{outline:3px solid var(--juice);outline-offset:2px}
+fieldset{border:0;margin:14px 0 0;padding:0;display:flex;gap:8px}
+label{position:relative;display:flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--ink);border-radius:4px;cursor:pointer}
+label input{position:absolute;inset:0;opacity:0;cursor:pointer}
+label:has(:checked){background:var(--ink);color:var(--bg)}
+label:has(:focus-visible){outline:3px solid var(--juice);outline-offset:2px}
+svg{display:block;width:100%}
+svg text{font:600 34px "Bodoni Moda",Didot,serif;fill:var(--ink);text-anchor:middle}
+#count{color:var(--mut);margin:20px 0 8px}
+ul{list-style:none;margin:0 0 48px;padding:0}
+li{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:16px;align-items:baseline;padding:12px 0;border-top:1px solid var(--line)}
+li b{font:600 32px/1.1 "Bodoni Moda",Didot,serif;font-variant-numeric:lining-nums}
+small{display:block;font-size:15px;color:var(--mut)}
+.g{color:var(--mut);font-size:15px}
+@media(max-width:600px){header .in{grid-template-columns:minmax(0,1fr) 96px;gap:16px}li{grid-template-columns:78px minmax(0,1fr) auto;gap:10px}li b{font-size:26px}fieldset{gap:5px}label{padding:0 8px}}
+</style>
+</head>
+<body>
+<header><div class="in">
+<div class="ask">
+<h1>Parfum ou référence</h1>
+<input id="q" type="search" autocomplete="off" aria-label="Nom, marque ou référence" placeholder="Dior Sauvage, 1035…">
+<fieldset aria-label="Genre">
+<label><input type="radio" name="g" id="g-all" value="" checked>Tous</label>
+<label><input type="radio" name="g" id="g-h" value="Homme">Homme</label>
+<label><input type="radio" name="g" id="g-f" value="Femme">Femme</label>
+</fieldset>
+</div>
+<svg viewBox="0 0 190 250" aria-hidden="true">
+<rect x="66" y="6" width="58" height="50" rx="4" fill="var(--ink)"/>
+<rect x="78" y="56" width="34" height="16" fill="var(--mut)"/>
+<path d="M28 72H162Q180 72 180 92V250H10V92Q10 72 28 72Z" fill="var(--glass)"/>
+<path d="M22 112H168V250H22Z" fill="var(--juice)"/>
+<rect x="38" y="140" width="114" height="74" fill="var(--field)"/>
+<text id="tag" x="95" y="189"></text>
+</svg>
+</div></header>
+<main class="in">
+<p id="count" role="status"></p>
+<ul id="list"></ul>
+</main>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\b(\w) ?& ?(\w)\b/g,'$1$2').replace(/[^a-z0-9]+/g,' ').trim();
+const data=JSON.parse($('data').textContent).map(p=>({...p,k:p.names.map(norm),b:norm(p.brand+' '+p.alias)}));
+// Distance d'édition entre q et le début de s, pour tolérer les fautes de frappe.
+const dist=(q,s)=>{
+  let row=[...Array(s.length+1).keys()];
+  for(let i=1;i<=q.length;i++){const nx=[i];for(let j=1;j<=s.length;j++)nx[j]=Math.min(row[j]+1,nx[j-1]+1,row[j-1]+(q[i-1]!==s[j-1]));row=nx}
+  return Math.min(...row);
+};
+const score=(p,q,w)=>{
+  if(p.ref===q)return 0;
+  if(p.k.includes(q))return 1;
+  if(p.k.some(k=>k.startsWith(q)))return 2;
+  if(/^\d+$/.test(q)&&p.ref.startsWith(q))return 3;
+  return p.k.some(k=>w.every(x=>k.includes(x)))?4:w.every(x=>p.b.split(' ').some(b=>b.startsWith(x))||p.k.some(k=>k.includes(x)))?5:-1;
+};
+const el=(t,txt,c)=>{const e=document.createElement(t);e.textContent=txt;if(c)e.className=c;return e};
+const render=()=>{
+  const q=norm($('q').value).replace(/^1 (?=mil)/,'one '),w=q.split(' '),g=document.querySelector('[name=g]:checked').value;
+  const pool=data.filter(p=>!g||p.genres.includes(g));
+  const rank=f=>pool.map(p=>[f(p),p]).filter(h=>h[0]>=0).sort((a,b)=>a[0]-b[0]).map(h=>h[1]);
+  let hits=q?rank(p=>score(p,q,w)):pool,near=false;
+  if(!hits.length&&q.length>3&&!/^\d+$/.test(q)){
+    const max=q.length>7?2:1;
+    hits=rank(p=>{const d=Math.min(...p.k.flatMap(k=>[k,p.b,norm(p.brand)+' '+k]).map(k=>dist(q,k)));return d<=max?d:-1});near=hits.length>0;
+  }
+  const n=hits.length;
+  $('count').textContent=!n?'Aucun parfum trouvé':near?'Orthographe proche :':`${n} parfum${n>1?'s':''}`;
+  $('tag').textContent=q?(n?hits[0].ref:'?'):'N°';
+  $('list').replaceChildren(...hits.map(p=>{
+    const li=document.createElement('li'),d=el('div',p.names[0]);
+    const sub=[p.brand&&p.brand+(p.unsure?' (marque probable)':''),p.note,p.names.slice(1).join(', ')].filter(Boolean).join(' · ');
+    if(sub)d.append(el('small',sub));
+    li.append(el('b',p.ref),d,el('span',p.genres.join(', '),'g'));
+    return li;
+  }));
+};
+$('q').addEventListener('input',render);
+document.querySelectorAll('[name=g]').forEach(r=>r.addEventListener('change',render));
+render();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i);h?.snapshot(()=>({q:$('q').value,g:document.querySelector('[name=g]:checked').id}));h?.ready(d=>{if(d?.g){$(d.g).checked=true;$('q').value=d.q;$('q').dispatchEvent(new Event('input'))}})</script>
+</body>
+</html>
